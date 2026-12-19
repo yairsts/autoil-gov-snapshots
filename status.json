@@ -1,7 +1,7 @@
 {
-  "checkedAt": "2026-12-18T05:47:40.500Z",
+  "checkedAt": "2026-12-19T05:17:09.553Z",
   "refreshOutcome": "failure",
-  "runUrl": "https://github.com/yairsts/autoil-gov-snapshots/actions/runs/50232235647",
+  "runUrl": "https://github.com/yairsts/autoil-gov-snapshots/actions/runs/50447807970",
   "resources": [
     {
       "name": "PRIVATE",
@@ -10,7 +10,7 @@
       "count": 4204566,
       "sourceLastModified": "2026-12-18T03:45:22.614133",
       "downloadedAt": "2026-12-18T05:28:28.682Z",
-      "sourceCheckedAt": null
+      "sourceCheckedAt": "2026-12-19T05:16:01.929Z"
     },
     {
       "name": "INACTIVE_PRIVATE",
@@ -19,7 +19,7 @@
       "count": 615703,
       "sourceLastModified": "2026-12-18T03:34:55.557Z",
       "downloadedAt": "2026-12-18T05:30:29.863Z",
-      "sourceCheckedAt": "2026-12-18T05:30:29.863Z"
+      "sourceCheckedAt": "2026-12-19T05:16:02.787Z"
     },
     {
       "name": "MODEL_INFO",
@@ -28,7 +28,7 @@
       "count": 103484,
       "sourceLastModified": "2026-12-18T03:35:33.000Z",
       "downloadedAt": "2026-12-18T05:31:24.823Z",
-      "sourceCheckedAt": "2026-12-18T05:31:24.823Z"
+      "sourceCheckedAt": "2026-12-19T05:16:03.703Z"
     },
     {
       "name": "HISTORY_1",
@@ -37,7 +37,7 @@
       "count": 2524359,
       "sourceLastModified": "2026-12-18T03:39:58.245Z",
       "downloadedAt": "2026-12-18T05:32:34.359Z",
-      "sourceCheckedAt": "2026-12-18T05:32:34.359Z"
+      "sourceCheckedAt": "2026-12-19T05:16:04.486Z"
     },
     {
       "name": "HISTORY_2",
@@ -46,7 +46,7 @@
       "count": 5672724,
       "sourceLastModified": "2026-12-18T03:40:49.017Z",
       "downloadedAt": "2026-12-18T05:36:07.661Z",
-      "sourceCheckedAt": "2026-12-18T05:36:07.661Z"
+      "sourceCheckedAt": "2026-12-19T05:16:05.388Z"
     },
     {
       "name": "HEAVY",
@@ -64,16 +64,16 @@
       "count": 66458,
       "sourceLastModified": "2026-12-18T03:44:47.402Z",
       "downloadedAt": "2026-12-18T05:38:54.182Z",
-      "sourceCheckedAt": "2026-12-18T05:38:54.182Z"
+      "sourceCheckedAt": "2026-12-19T05:16:13.930Z"
     },
     {
       "name": "BUS",
       "resourceId": "91d298ed-a260-4f93-9d50-d5e3c5b82ce1",
       "state": "available",
       "count": 15587,
-      "sourceLastModified": "2026-12-17T11:35:31.212Z",
-      "downloadedAt": "2026-12-17T13:09:49.026Z",
-      "sourceCheckedAt": "2026-12-18T05:39:19.979Z"
+      "sourceLastModified": "2026-12-18T11:35:21.199Z",
+      "downloadedAt": "2026-12-18T12:49:50.285Z",
+      "sourceCheckedAt": "2026-12-19T05:16:14.818Z"
     },
     {
       "name": "EQUIPMENT",
@@ -82,7 +82,7 @@
       "count": 187223,
       "sourceLastModified": "2026-12-18T03:34:58.982Z",
       "downloadedAt": "2026-12-18T05:39:26.288Z",
-      "sourceCheckedAt": "2026-12-18T05:39:26.288Z"
+      "sourceCheckedAt": "2026-12-19T05:16:15.669Z"
     },
     {
       "name": "MOTORCYCLE",
@@ -91,7 +91,7 @@
       "count": 194803,
       "sourceLastModified": "2026-12-18T03:35:18.603Z",
       "downloadedAt": "2026-12-18T05:40:01.227Z",
-      "sourceCheckedAt": "2026-12-18T05:40:01.227Z"
+      "sourceCheckedAt": "2026-12-19T05:16:16.839Z"
     },
     {
       "name": "PRICE_LIST",
@@ -100,16 +100,16 @@
       "count": 103484,
       "sourceLastModified": "2026-12-18T03:35:22.930Z",
       "downloadedAt": "2026-12-18T05:40:34.868Z",
-      "sourceCheckedAt": "2026-12-18T05:40:34.868Z"
+      "sourceCheckedAt": "2026-12-19T05:16:17.673Z"
     },
     {
       "name": "DISABLED_CARD",
       "resourceId": "c8b9f9c8-4612-4068-934f-d4acd2e3c06e",
       "state": "available",
-      "count": 631338,
-      "sourceLastModified": "2026-12-17T22:34:52.503Z",
-      "downloadedAt": "2026-12-18T05:41:07.642Z",
-      "sourceCheckedAt": "2026-12-18T05:41:07.642Z"
+      "count": 631195,
+      "sourceLastModified": "2026-12-18T23:09:46.781Z",
+      "downloadedAt": "2026-12-19T05:16:23.258Z",
+      "sourceCheckedAt": "2026-12-19T05:16:23.258Z"
     },
     {
       "name": "INACTIVE_CARS",
@@ -118,7 +118,7 @@
       "count": 1442695,
       "sourceLastModified": "2026-12-18T03:40:36.333Z",
       "downloadedAt": "2026-12-18T05:42:06.983Z",
-      "sourceCheckedAt": "2026-12-18T05:42:06.983Z"
+      "sourceCheckedAt": "2026-12-19T05:16:56.482Z"
     },
     {
       "name": "CANCELED",
@@ -127,7 +127,7 @@
       "count": 1245247,
       "sourceLastModified": "2026-12-18T03:40:21.486Z",
       "downloadedAt": "2026-12-18T05:44:38.482Z",
-      "sourceCheckedAt": "2026-12-18T05:44:38.482Z"
+      "sourceCheckedAt": "2026-12-19T05:16:57.652Z"
     },
     {
       "name": "IMPORTED",
@@ -136,7 +136,7 @@
       "count": 27413,
       "sourceLastModified": "2026-12-18T03:35:21.368Z",
       "downloadedAt": "2026-12-18T05:46:37.261Z",
-      "sourceCheckedAt": "2026-12-18T05:46:37.261Z"
+      "sourceCheckedAt": "2026-12-19T05:16:58.412Z"
     },
     {
       "name": "STATISTIC",
@@ -145,7 +145,7 @@
       "count": 103433,
       "sourceLastModified": "2026-12-18T03:35:20.157Z",
       "downloadedAt": "2026-12-17T06:20:24.111Z",
-      "sourceCheckedAt": "2026-12-18T05:47:02.881Z"
+      "sourceCheckedAt": "2026-12-19T05:16:59.194Z"
     },
     {
       "name": "MISSING_RECALL",
@@ -154,7 +154,7 @@
       "count": 126923,
       "sourceLastModified": "2026-12-18T03:35:04.517Z",
       "downloadedAt": "2026-12-18T05:47:06.919Z",
-      "sourceCheckedAt": "2026-12-18T05:47:06.919Z"
+      "sourceCheckedAt": "2026-12-19T05:17:00.040Z"
     },
     {
       "name": "RECALL_HISTORY",
@@ -163,7 +163,7 @@
       "count": 3636,
       "sourceLastModified": "2026-12-18T03:35:06.889Z",
       "downloadedAt": "2026-12-18T05:47:33.475Z",
-      "sourceCheckedAt": "2026-12-18T05:47:33.475Z"
+      "sourceCheckedAt": "2026-12-19T05:17:00.866Z"
     }
   ]
 }
