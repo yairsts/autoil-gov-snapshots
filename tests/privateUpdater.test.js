@@ -33,12 +33,13 @@ test('builds readable shards from the government Windows-1255 pipe CSV', async (
       }
       return {};
     })};
-    await publishSnapshot(client, 'bucket', built, {
+    const manifest = await publishSnapshot(client, 'bucket', built, {
       hash: 'a'.repeat(32),
       last_modified: '2026-09-25T00:00:00Z',
     }, null);
     expect(keys).toHaveLength(SHARD_COUNT + 1);
     expect(keys.at(-1)).toBe(MANIFEST_KEY);
+    expect(manifest.sourceCheckedAt).toBe(manifest.downloadedAt);
 
     let uploads = 0;
     let cleanup;

@@ -131,7 +131,8 @@ async function sourceMetadata() {
   const metadata = body.result;
   if (!body.success || metadata?.id !== RESOURCE_ID ||
       !/^[a-f0-9]{32}$/.test(metadata.hash) ||
-      !Number.isSafeInteger(metadata.size) || metadata.size < 100_000_000) {
+      !Number.isSafeInteger(metadata.size) || metadata.size < 100_000_000 ||
+      !Number.isFinite(Date.parse(metadata.last_modified))) {
     throw new Error('Invalid private vehicle resource metadata');
   }
   return metadata;
@@ -172,12 +173,14 @@ async function publishSnapshot(client, bucket, snapshot, metadata, previous) {
   const version = randomUUID();
   const uploaded = [];
   let manifestAttempted = false;
+  const downloadedAt = new Date().toISOString();
   const manifest = {
     version,
     previousVersion: previous?.version || null,
     sourceHash: metadata.hash,
     sourceLastModified: metadata.last_modified,
-    downloadedAt: new Date().toISOString(),
+    downloadedAt,
+    sourceCheckedAt: downloadedAt,
     count: snapshot.count,
     sourceBytes: snapshot.bytes,
     storedBytes: snapshot.storedBytes,
@@ -238,11 +241,12 @@ async function sync({dryRun = false, beforePublish = () => {}, recordVerificatio
   const previous = dryRun
     ? null
     : await currentManifest(storage.client, storage.bucket);
-  if (previous?.sourceHash === metadata.hash) {
+  if (previous?.sourceHash === metadata.hash && previous.sourceBytes === metadata.size &&
+      previous.sourceLastModified === metadata.last_modified) {
     if (recordVerification) {
       await storage.client.send(new PutObjectCommand({Bucket: storage.bucket, Key: MANIFEST_KEY,
-        Body: JSON.stringify({...previous, sourceLastModified: metadata.last_modified,
-          sourceCheckedAt: new Date().toISOString()}), ContentType: 'application/json'}));
+        Body: JSON.stringify({...previous, sourceCheckedAt: new Date().toISOString()}),
+        ContentType: 'application/json'}));
     }
     console.log('Private vehicle source is unchanged');
     return;

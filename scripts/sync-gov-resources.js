@@ -233,14 +233,14 @@ async function syncResource(resource, storage, {dryRun = false} = {}) {
   const previous = dryRun
     ? null
     : await currentManifest(storage.client, storage.bucket, resource);
-  // The original price pilot used untrimmed model names in its hash keys.
-  // Rebuild that one layout once; unchanged compatible datasets stay put.
-  if (previous?.sourceHash === metadata.hash &&
+  // The registry has reused a hash for different STATISTIC files.
+  if (previous?.sourceHash === metadata.hash && previous.sourceBytes === metadata.size &&
+      previous.sourceLastModified === sourceUpdatedAt(metadata) &&
       (previous.layoutVersion || 1) === resource.layoutVersion) {
     await storage.client.send(new PutObjectCommand({
       Bucket: storage.bucket, Key: manifestKey(resource),
-      Body: JSON.stringify({...previous, sourceLastModified: sourceUpdatedAt(metadata),
-        sourceCheckedAt: new Date().toISOString()}), ContentType: 'application/json',
+      Body: JSON.stringify({...previous, sourceCheckedAt: new Date().toISOString()}),
+      ContentType: 'application/json',
     }));
     console.log(`${resource.id}: source is unchanged; verification time updated`);
     return;
@@ -294,7 +294,7 @@ async function sync({dryRun = false, ...selection} = {}) {
       else await syncResource(resource, storage, {dryRun});
     } catch (error) {
       failures.push(name);
-      if (name === 'HEAVY') console.error('::error::HEAVY refresh failed. Check the last published snapshot.');
+      console.error(`::error::Snapshot refresh failed: ${name}`);
       console.error(`${name}: ${error.message}`);
     }
   }
