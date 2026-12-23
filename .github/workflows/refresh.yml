@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '17 */6 * * *'
   workflow_dispatch:
+    inputs:
+      heavy_only:
+        description: Refresh only the HEAVY dataset
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -42,7 +47,7 @@ jobs:
           PRIVATE_SNAPSHOT_R2_BUCKET: ${{ vars.PRIVATE_SNAPSHOT_R2_BUCKET }}
           PRIVATE_SNAPSHOT_R2_WRITE_ACCESS_KEY_ID: ${{ secrets.PRIVATE_SNAPSHOT_R2_WRITE_ACCESS_KEY_ID }}
           PRIVATE_SNAPSHOT_R2_WRITE_SECRET_ACCESS_KEY: ${{ secrets.PRIVATE_SNAPSHOT_R2_WRITE_SECRET_ACCESS_KEY }}
-        run: npm run gov:resources:sync
+        run: npm run gov:resources:sync ${{ inputs.heavy_only && '-- --resource=HEAVY' || '' }}
       - name: Read previous daily report
         if: always()
         env:
@@ -58,6 +63,7 @@ jobs:
           PRIVATE_SNAPSHOT_R2_WRITE_ACCESS_KEY_ID: ${{ secrets.PRIVATE_SNAPSHOT_R2_WRITE_ACCESS_KEY_ID }}
           PRIVATE_SNAPSHOT_R2_WRITE_SECRET_ACCESS_KEY: ${{ secrets.PRIVATE_SNAPSHOT_R2_WRITE_SECRET_ACCESS_KEY }}
           REFRESH_OUTCOME: ${{ steps.sync.outcome }}
+          REFRESH_SCOPE: ${{ inputs.heavy_only && 'HEAVY' || 'all' }}
           SNAPSHOT_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/snapshot-status.js --write-daily
       - name: Publish daily source metadata

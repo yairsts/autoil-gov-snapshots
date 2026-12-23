@@ -88,6 +88,33 @@ test('decodes legacy Hebrew and comma-delimited bus files', async () => {
   } finally { await rm(directory, {recursive: true, force: true}); }
 });
 
+test('keeps the HEAVY unknown H fuel label without guessing a numeric fuel code', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'gov-heavy-fuel-'));
+  try {
+    const resource = {...RESOURCES.HEAVY, encoding: 'utf-8', shardCount: 1};
+    const csv = Buffer.from('mispar_rechev|sug_delek_cd|sug_delek_nm\n' +
+      '100001|H|לא ידוע קוד H\n100002|2|סולר\n100003||\n');
+    const built = await buildSnapshot(resource, Readable.from([csv]), directory, {minRows: 3});
+    expect(built).toMatchObject({count: 3, unknownHeavyFuelCodes: 1});
+    const rows = gunzipSync(await readFile(built.paths[0])).toString().trim().split('\n').map(JSON.parse);
+    expect(rows[0]).toMatchObject({mispar_rechev: 100001, sug_delek_cd: null, sug_delek_nm: 'לא ידוע קוד H'});
+    expect(rows[1].sug_delek_cd).toBe(2);
+    expect(rows[2].sug_delek_cd).toBeNull();
+  } finally { await rm(directory, {recursive: true, force: true}); }
+});
+
+test('rejects other malformed values even for datasets sharing HEAVY numeric fields', () => {
+  const row = {mispar_rechev: '100001', sug_delek_cd: 'H', sug_delek_nm: 'לא ידוע קוד H'};
+  for (const resource of [RESOURCES.INACTIVE_CARS, RESOURCES.MOTORCYCLE]) {
+    expect(() => normalizeRow(resource, row, 1)).toThrow('Invalid numeric sug_delek_cd');
+  }
+  for (const change of [{sug_delek_cd: 'X'}, {sug_delek_nm: 'סולר'}, {sug_delek_nm: undefined}]) {
+    expect(() => normalizeRow(RESOURCES.HEAVY, {...row, ...change}, 1)).toThrow('Invalid numeric sug_delek_cd');
+  }
+  expect(() => normalizeRow(RESOURCES.HEAVY, {...row, shnat_yitzur: 'H'}, 1))
+    .toThrow('Invalid numeric shnat_yitzur');
+});
+
 test('keeps heavy-vehicle tire inches with malformed source quotes without losing columns', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'gov-heavy-quotes-test-'));
   try {
@@ -206,6 +233,22 @@ test('only official resource download URLs are accepted', () => {
   const official = `https://e.data.gov.il/dataset/x/resource/${resource.id}/download/a.csv`;
   expect(downloadUrl(resource, {url: official})).toContain('https://data.gov.il/');
   expect(() => downloadUrl(resource, {url: 'https://example.com/a.csv'})).toThrow();
+});
+
+test('HEAVY saves the prior manifest before switching versions and stops if the backup fails', async () => {
+  const resource = {...RESOURCES.HEAVY, shardCount: 0};
+  const previous = {version: VERSION, count: 400000};
+  const metadata = {last_modified: UPDATED_AT};
+  const client = {send: jest.fn().mockResolvedValue({})};
+  await publishSnapshot(client, 'bucket', resource, {}, metadata, previous);
+  const [backup, current] = client.send.mock.calls.map(([command]) => command.input);
+  expect(backup.Key).toBe(`gov-resources/${resource.id}/previous.json`);
+  expect(JSON.parse(backup.Body)).toEqual(previous);
+  expect(current.Key).toBe(manifestKey(resource));
+  expect(JSON.parse(current.Body).previousVersion).toBe(VERSION);
+  client.send.mockClear().mockRejectedValueOnce(new Error('backup failed'));
+  await expect(publishSnapshot(client, 'bucket', resource, {}, metadata, previous)).rejects.toThrow('backup failed');
+  expect(client.send).toHaveBeenCalledTimes(1);
 });
 
 test('publishes the manifest last and cleans an interrupted upload', async () => {

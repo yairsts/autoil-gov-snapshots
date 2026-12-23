@@ -166,6 +166,12 @@ async function publishSnapshot(client, bucket, resource, snapshot, metadata, pre
   let manifestAttempted = false;
   try {
     await uploadShards(client, bucket, resource, snapshot, manifest.version, uploaded);
+    if (resource.id === RESOURCES.HEAVY.id && previous) {
+      await client.send(new PutObjectCommand({
+        Bucket: bucket, Key: manifestKey(resource).replace('/current.json', '/previous.json'),
+        Body: JSON.stringify(previous), ContentType: 'application/json',
+      }));
+    }
     manifestAttempted = true;
     await client.send(new PutObjectCommand({
       Bucket: bucket,
@@ -244,6 +250,9 @@ async function syncResource(resource, storage, {dryRun = false} = {}) {
     const source = await downloadSource(resource, metadata);
     const snapshot = await buildSnapshot(resource, source, directory);
     validateSnapshot(snapshot, metadata, previous);
+    if (snapshot.unknownHeavyFuelCodes) {
+      console.log(`HEAVY: kept ${snapshot.unknownHeavyFuelCodes} rows with unknown fuel code H`);
+    }
     if (dryRun) {
       console.log(JSON.stringify({resourceId: resource.id, ...snapshot, paths: undefined}));
       return;
@@ -285,6 +294,7 @@ async function sync({dryRun = false, ...selection} = {}) {
       else await syncResource(resource, storage, {dryRun});
     } catch (error) {
       failures.push(name);
+      if (name === 'HEAVY') console.error('::error::HEAVY refresh failed. Check the last published snapshot.');
       console.error(`${name}: ${error.message}`);
     }
   }

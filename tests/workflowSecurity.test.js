@@ -3,6 +3,12 @@ const {join} = require('node:path');
 
 const workflow = (name) => readFileSync(join(__dirname, '../.github/workflows', name), 'utf8');
 
+test.each(['refresh.yml', 'refresh-nonprod.yml'])('%s only narrows an explicit manual run', (name) => {
+  const text = workflow(name);
+  expect(text).toMatch(/heavy_only:[\s\S]*?type: boolean\s+default: false/);
+  expect(text).toContain("npm run gov:resources:sync ${{ inputs.heavy_only && '-- --resource=HEAVY' || '' }}");
+});
+
 test('refresh stays on main, actions stay pinned, and tests receive no R2 secrets', () => {
   const refresh = workflow('refresh.yml');
   const tests = workflow('test.yml');

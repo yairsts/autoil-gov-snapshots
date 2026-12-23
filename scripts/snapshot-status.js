@@ -43,10 +43,23 @@ async function sourceStatus(name, resource, storage) {
   }
 }
 
+function heavyAlert(resources, now = Date.now()) {
+  const heavy = resources.find((r) => r.name === 'HEAVY');
+  const checked = Date.parse(heavy?.sourceCheckedAt);
+  if (heavy?.state !== 'available' || !Number.isFinite(checked) || checked > now) {
+    return 'HEAVY snapshot or verification date is unavailable';
+  }
+  if (now - checked > RESOURCES.HEAVY.maxAgeMs) return 'HEAVY has not been verified for over 72 hours';
+  return null;
+}
+
 async function writeDailyReport(report) {
   try {
     const previous = JSON.parse(await readFile('status.json', 'utf8'));
-    if (previous.checkedAt?.slice(0, 10) === report.checkedAt.slice(0, 10)) return;
+    if (previous.checkedAt?.slice(0, 10) === report.checkedAt.slice(0, 10) &&
+        previous.refreshOutcome === report.refreshOutcome &&
+        previous.refreshScope === report.refreshScope &&
+        previous.heavyAlert === report.heavyAlert) return;
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
@@ -60,14 +73,22 @@ async function reportStatus() {
     resources.push(await sourceStatus(name, resource, storage));
   }
   const report = {checkedAt: new Date().toISOString(),
+    refreshScope: process.env.REFRESH_SCOPE === 'HEAVY' ? 'HEAVY' : 'all',
     refreshOutcome: process.env.REFRESH_OUTCOME || 'unknown',
     runUrl: process.env.SNAPSHOT_RUN_URL || null, resources};
-  if (process.argv.includes('--write-daily')) await writeDailyReport(report);
+  if (process.argv.includes('--write-daily')) {
+    report.heavyAlert = heavyAlert(resources);
+    if (report.heavyAlert) {
+      console.error(`::error::${report.heavyAlert}`);
+      process.exitCode = 1;
+    }
+    await writeDailyReport(report);
+  }
   if (process.env.GITHUB_STEP_SUMMARY) {
     const rows = resources.map((r) =>
       `| ${r.name} | ${r.state} | ${r.count ?? '-'} | ${r.sourceLastModified ?? '-'} | ${r.downloadedAt ?? '-'} | ${r.sourceCheckedAt ?? '-'} |`);
     await appendFile(process.env.GITHUB_STEP_SUMMARY,
-      `## Government snapshots\n\nRefresh: ${report.refreshOutcome}\n\n` +
+      `## Government snapshots\n\nRefresh (${report.refreshScope}): ${report.refreshOutcome}\n\n` +
       '| Dataset | Copy | Rows | Source updated | Downloaded | Verified |\n' +
       '| --- | --- | ---: | --- | --- | --- |\n' + rows.join('\n') + '\n');
   }
@@ -80,4 +101,4 @@ if (require.main === module) reportStatus().catch((error) => {
   process.exitCode = 1;
 });
 
-module.exports = {manifestStatus};
+module.exports = {manifestStatus, heavyAlert};

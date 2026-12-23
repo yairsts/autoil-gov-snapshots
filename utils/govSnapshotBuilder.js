@@ -8,7 +8,7 @@ const {pipeline} = require('node:stream/promises');
 const {createGzip} = require('node:zlib');
 const {parse} = require('csv-parse');
 const {parse: parseRow} = require('csv-parse/sync');
-const {lookupKey} = require('../constants/govResources');
+const {RESOURCES, lookupKey} = require('../constants/govResources');
 const {shardNumber} = require('./govSnapshotLayout');
 
 const MAX_STORED_BYTES = 500_000_000;
@@ -43,7 +43,7 @@ function repairQuotedRow({raw, record}, context, delimiter) {
   return Object.fromEntries(columns.map(({name}, i) => [name, unquoteCell(cells[i])]));
 }
 
-function normalizeRow(resource, row, id) {
+function normalizeRow(resource, row, id, totals) {
   for (const field of [...resource.keyFields, ...(resource.requiredFields || [])]) {
     if (!Object.hasOwn(row, field)) throw new Error(`CSV is missing ${field}`);
   }
@@ -54,6 +54,13 @@ function normalizeRow(resource, row, id) {
       continue;
     }
     const text = value.trim();
+    // The registry explicitly labels this code as unknown. Keep its original description.
+    if (field === 'sug_delek_cd' && resource.id === RESOURCES.HEAVY.id &&
+        text === 'H' && row.sug_delek_nm?.trim() === 'לא ידוע קוד H') {
+      record[field] = null;
+      if (totals) totals.unknownHeavyFuelCodes++;
+      continue;
+    }
     const number = Number(text);
     if (text !== '' && !Number.isFinite(number)) throw new Error(`Invalid numeric ${field}`);
     record[field] = text === '' ? null : number;
@@ -92,7 +99,7 @@ function csvDecoder(resource, totals, digest) {
 
 async function writeRows(resource, rows, outputs, totals) {
   for await (const row of rows) {
-    const record = normalizeRow(resource, row, ++totals.count);
+    const record = normalizeRow(resource, row, ++totals.count, totals);
     const key = lookupKey(resource, record);
     const output = outputs[shardNumber(key, resource.shardCount)].gzip;
     if (output.destroyed) throw new Error('Snapshot shard stream failed');
@@ -120,6 +127,7 @@ async function closeShards(outputs) {
 async function buildSnapshot(resource, source, directory, {minRows = resource.minRows} = {}) {
   const outputs = shardOutputs(directory, resource.shardCount);
   const totals = {bytes: 0, count: 0};
+  if (resource.id === RESOURCES.HEAVY.id) totals.unknownHeavyFuelCodes = 0;
   const digest = createHash('sha256');
   const csv = parse(csvOptions(resource));
   try {
