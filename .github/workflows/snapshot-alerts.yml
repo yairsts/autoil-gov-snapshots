@@ -1,0 +1,110 @@
+name: Snapshot alerts
+
+on:
+  workflow_run:
+    workflows: ['Government Resource Refresh', 'Government Resource Refresh (Dev and Stage)']
+    branches: [main]
+    types: [completed]
+  schedule:
+    # Allow four hours for GitHub scheduling delays before reporting a missed run.
+    - cron: '17 4,10,16,22 * * *'
+    - cron: '43 8 * * 0'
+  workflow_dispatch:
+    inputs:
+      failed_run:
+        description: Replay a failed refresh run ID as a clearly marked test
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  checks: read
+
+jobs:
+  notify:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.head_repository.full_name == github.repository &&
+        contains(fromJSON('["schedule","workflow_dispatch"]'), github.event.workflow_run.event) &&
+        !contains(fromJSON('["success","skipped","neutral"]'), github.event.workflow_run.conclusion)))
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    environment: snapshot-alerts
+    steps:
+      - name: Identify the refresh and failed datasets
+        id: report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const {execFileSync} = require('node:child_process');
+          const {GITHUB_REPOSITORY: repo, GITHUB_EVENT_PATH, GITHUB_OUTPUT} = process.env;
+          const event = JSON.parse(fs.readFileSync(GITHUB_EVENT_PATH));
+          const api = path => JSON.parse(execFileSync('gh', ['api', 'repos/' + repo + '/' + path], {timeout: 15000}));
+          const link = 'https://github.com/' + repo + '/actions/';
+          const targets = {'refresh.yml': 'Production', 'refresh-nonprod.yml': 'Dev + Stage'};
+          let message;
+          if (event.schedule) {
+            const weekly = event.schedule === '43 8 * * 0';
+            const file = weekly ? 'refresh-nonprod.yml' : 'refresh.yml';
+            const path = 'workflows/' + file;
+            let latest;
+            try {
+              latest = api('actions/' + path + '/runs?event=schedule&branch=main&per_page=1').workflow_runs[0];
+            } catch { message = '*' + targets[file] + '* - could not verify the refresh schedule'; }
+            const due = new Date(Date.now() - 4 * 3600000);
+            due.setUTCHours(weekly ? 4 : Math.floor(due.getUTCHours() / 6) * 6, weekly ? 43 : 17, 0, 0);
+            if (latest && Date.parse(latest.created_at) >= due.getTime() && latest.conclusion !== 'skipped') process.exit(0);
+            message ||= '*' + targets[file] + '* - scheduled refresh missing or skipped for ' + due.toISOString();
+            message += ' <' + link + path + '|Check schedule>';
+          } else {
+            const test = event.inputs?.failed_run;
+            if (test && !/^\d+$/.test(test)) throw Error('Expected a run ID');
+            const run = test ? api('actions/runs/' + test) : event.workflow_run;
+            const target = Object.entries(targets).find(([file]) => run.path === '.github/workflows/' + file);
+            if (!target || run.head_branch !== 'main' || run.head_repository?.full_name !== repo ||
+                !['schedule', 'workflow_dispatch'].includes(run.event) ||
+                !['failure', 'cancelled', 'timed_out', 'action_required', 'stale', 'startup_failure'].includes(run.conclusion)) {
+              throw Error('Expected an unsuccessful main refresh');
+            }
+            const attempt = 'runs/' + run.id + '/attempts/' + run.run_attempt;
+            const names = new Set();
+            try {
+              for (const job of api('actions/' + attempt + '/jobs').jobs) {
+                for (const note of api('check-runs/' + job.id + '/annotations?per_page=100')) {
+                  const match = /^Snapshot (?:refresh|verification) failed: ([A-Z0-9_]{2,40})$/.exec(note.message);
+                  if (match) names.add(match[1]);
+                }
+              }
+            } catch { console.warn('Annotations unavailable. Sending the run link.'); }
+            message = (test ? '*TEST - replay of a past failure* | ' : '') + '*' + target[1] +
+              '* - government refresh ' + run.conclusion + (names.size ? ' - ' + [...names].join(', ') : '') +
+              ' <' + link + attempt + '|Run ' + run.id + ', attempt ' + run.run_attempt + '>';
+          }
+          fs.appendFileSync(GITHUB_OUTPUT, 'message=' + message + '\n');
+          NODE
+      - name: Send to Slack
+        if: steps.report.outputs.message != ''
+        env:
+          WEBHOOK: ${{ secrets.SLACK_GOV_ALERTS_WEBHOOK_URL }}
+          MESSAGE: ${{ steps.report.outputs.message }}
+        run: |
+          node <<'NODE'
+          const {WEBHOOK, MESSAGE} = process.env;
+          if (!/^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9_/-]+$/.test(WEBHOOK)) throw Error('Check Slack secret');
+          async function send() {
+            for (let attempt = 1; attempt <= 3; attempt++) {
+              const res = await fetch(WEBHOOK, {method: 'POST', redirect: 'error',
+                headers: {'Content-Type': 'application/json'}, signal: AbortSignal.timeout(15000),
+                body: JSON.stringify({text: MESSAGE, unfurl_links: false, unfurl_media: false})}).catch(() => null);
+              if (!res && attempt < 3) continue;
+              if (!res) throw Error();
+              if (res.ok && (await res.text()).trim() === 'ok') return;
+              if (attempt === 3 || (res.status !== 429 && res.status < 500)) throw Error();
+              await new Promise(resolve => setTimeout(resolve, 1000 * Math.min(30, Number(res.headers.get('retry-after')) || 5)));
+            }
+          }
+          send().catch(() => { console.error('Slack delivery failed'); process.exitCode = 1; });
+          NODE

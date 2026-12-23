@@ -144,6 +144,19 @@ invalid snapshot uses the government as emergency fallback.
 To roll back the backend configuration, restore Stage's original Production
 read-only bucket and key; do not change the Production backend.
 
+## Slack alerts
+
+Snapshot alerts runs when either refresh finishes unsuccessfully on main.
+It reports the environment, failed dataset names when available and the run link.
+It also checks for a missing or skipped scheduled run four hours after each
+expected start. GitHub outages can delay both checks.
+
+Store `SLACK_GOV_ALERTS_WEBHOOK_URL` in the `snapshot-alerts` GitHub environment
+restricted to the main branch. Only the Slack step receives that secret. The
+workflow uses no checkout, artifacts, R2 keys or third-party actions. To verify
+delivery, run Snapshot alerts manually with a failed refresh run ID. The message
+is marked as a test and does not run the updater.
+
 ## Source
 
 Updater code and its existing regression checks were extracted from Autoil
