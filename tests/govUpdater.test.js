@@ -205,12 +205,34 @@ test('builds UTF-8 shards with the exact lookup keys used by the reader', async 
   }
 });
 
+test.each([{sourceBytes: 9264494}, {sourceLastModified: '2026-09-24T00:00:00Z'}])(
+  'downloads a changed source even when the registry repeats the hash (%j)', async change => {
+    const resource = RESOURCES.STATISTIC;
+    const metadata = {id: resource.id, hash: 'a'.repeat(32), size: 9275816, last_modified: UPDATED_AT,
+      url: `https://data.gov.il/resource/${resource.id}/download/data.csv`};
+    const previous = {resourceId: resource.id, version: VERSION, shardCount: resource.shardCount,
+      count: 103877, sourceHash: metadata.hash, sourceBytes: metadata.size,
+      sourceLastModified: new Date(UPDATED_AT).toISOString(), ...change};
+    const fetchMock = jest.spyOn(global, 'fetch')
+      .mockResolvedValueOnce({ok: true, json: async () => ({success: true, result: metadata})})
+      .mockResolvedValueOnce({ok: false, status: 503});
+    const client = {send: jest.fn().mockResolvedValue({Body: {
+      transformToByteArray: async () => Buffer.from(JSON.stringify(previous)),
+    }})};
+    try {
+      await expect(syncResource(resource, {client, bucket: 'bucket'})).rejects.toThrow('Download failed');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(client.send).toHaveBeenCalledTimes(1);
+    } finally { fetchMock.mockRestore(); }
+  });
+
 test('unchanged source refreshes only verification metadata without downloading or replacing shards', async () => {
   const resource = RESOURCES.PRICE_LIST;
   const sourceHash = 'a'.repeat(32);
   const previous = {resourceId: resource.id, version: VERSION, shardCount: resource.shardCount,
     layoutVersion: resource.layoutVersion, count: resource.minRows, sourceHash,
-    downloadedAt: UPDATED_AT, sourceLastModified: UPDATED_AT};
+    downloadedAt: UPDATED_AT, sourceLastModified: new Date(UPDATED_AT).toISOString(),
+    sourceBytes: resource.minSourceBytes};
   const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({ok: true,
     json: async () => ({success: true, result: {id: resource.id, hash: sourceHash,
       size: resource.minSourceBytes, last_modified: UPDATED_AT}})});

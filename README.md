@@ -14,7 +14,9 @@ npm test
 npm run gov:resources:sync
 ```
 
-The updater checks all 18 source hashes. Only changed datasets are downloaded.
+The updater checks all 18 source hashes, file sizes and modification times.
+It downloads a file if any of these change. The registry has reused a hash
+for different versions of STATISTIC.
 It validates the download size, row count, and storage budget before publication.
 Shards are uploaded before the current manifest. Failed updates keep the last
 valid snapshot; the previous published version is retained.
@@ -75,7 +77,7 @@ or failed. An available copy does not mean the latest refresh succeeded.
 
 [`status.json`](https://github.com/yairsts/autoil-gov-snapshots/blob/snapshot-status/status.json)
 on the `snapshot-status` branch is a public metadata-only report captured daily and on changes
-to the refresh scope, outcome or HEAVY alert. Check
+to the refresh scope, outcome, downloaded files or verification alerts. Check
 its `checkedAt` and linked run; later runs are visible in Actions summaries.
 Daily real report commits also keep the repository active, avoiding GitHub's
 60-day inactivity rule for public scheduled workflows. Failed status publication
@@ -94,9 +96,11 @@ and verify sample searches before running the Production workflow.
 
 The HEAVY registry labels fuel code `H` as `לא ידוע קוד H`. Only this exact pair
 is stored with a null numeric code and the original label. The updater reports the
-count and rejects other invalid numeric fields. A failed HEAVY refresh emits an
-Actions error. Production status also fails if HEAVY verification is missing or
-more than 72 hours old, even if a previous copy is still readable.
+count and rejects other invalid numeric fields. Each failed dataset emits an
+Actions error. Status checks fail for any missing dataset or invalid verification
+time. The maximum verification age is 72 hours in Production and 9 days in
+Dev and Stage, which share a weekly refresh. An unchanged file still gets a
+new verification time.
 
 Before switching HEAVY versions the writer saves the prior manifest as
 `previous.json` next to `current.json` in the same private bucket. To roll back,

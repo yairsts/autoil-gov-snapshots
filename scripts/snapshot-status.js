@@ -28,7 +28,8 @@ function manifestStatus(name, resource, manifest) {
     ? value : null;
   return {name, resourceId: resource.id, state: 'available', count: manifest.count,
     sourceLastModified: date(manifest.sourceLastModified),
-    downloadedAt: manifest.downloadedAt, sourceCheckedAt: date(manifest.sourceCheckedAt)};
+    downloadedAt: manifest.downloadedAt, sourceCheckedAt: date(manifest.sourceCheckedAt ??
+      (resource.legacyPrivate ? manifest.downloadedAt : null))};
 }
 
 async function sourceStatus(name, resource, storage) {
@@ -43,14 +44,14 @@ async function sourceStatus(name, resource, storage) {
   }
 }
 
-function heavyAlert(resources, now = Date.now()) {
-  const heavy = resources.find((r) => r.name === 'HEAVY');
-  const checked = Date.parse(heavy?.sourceCheckedAt);
-  if (heavy?.state !== 'available' || !Number.isFinite(checked) || checked > now) {
-    return 'HEAVY snapshot or verification date is unavailable';
-  }
-  if (now - checked > RESOURCES.HEAVY.maxAgeMs) return 'HEAVY has not been verified for over 72 hours';
-  return null;
+function verificationAlerts(resources, production, now = Date.now()) {
+  // Dev and Stage share a weekly refresh. Allow two extra days for scheduling delays.
+  const maxAge = (production ? 3 : 9) * 86400000;
+  return Object.keys(RESOURCES).filter(name => {
+    const copy = resources.find(r => r.name === name);
+    const checked = Date.parse(copy?.sourceCheckedAt);
+    return copy?.state !== 'available' || !Number.isFinite(checked) || checked > now || now - checked > maxAge;
+  });
 }
 
 async function writeDailyReport(report) {
@@ -59,7 +60,8 @@ async function writeDailyReport(report) {
     if (previous.checkedAt?.slice(0, 10) === report.checkedAt.slice(0, 10) &&
         previous.refreshOutcome === report.refreshOutcome &&
         previous.refreshScope === report.refreshScope &&
-        previous.heavyAlert === report.heavyAlert) return;
+        JSON.stringify(previous.alerts) === JSON.stringify(report.alerts) &&
+        previous.resources?.every((r, i) => r.downloadedAt === report.resources[i]?.downloadedAt)) return;
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
@@ -76,12 +78,14 @@ async function reportStatus() {
     refreshScope: process.env.REFRESH_SCOPE === 'HEAVY' ? 'HEAVY' : 'all',
     refreshOutcome: process.env.REFRESH_OUTCOME || 'unknown',
     runUrl: process.env.SNAPSHOT_RUN_URL || null, resources};
-  if (process.argv.includes('--write-daily')) {
-    report.heavyAlert = heavyAlert(resources);
-    if (report.heavyAlert) {
-      console.error(`::error::${report.heavyAlert}`);
-      process.exitCode = 1;
-    }
+  const production = process.argv.includes('--write-daily');
+  report.alerts = verificationAlerts(resources, production);
+  if (report.alerts.length) {
+    for (const name of report.alerts) console.error(`::error::Snapshot verification failed: ${name}`);
+    process.exitCode = 1;
+  }
+  if (production) {
+    report.heavyAlert = report.alerts.includes('HEAVY') ? 'HEAVY unavailable or overdue' : null;
     await writeDailyReport(report);
   }
   if (process.env.GITHUB_STEP_SUMMARY) {
@@ -93,7 +97,6 @@ async function reportStatus() {
       '| --- | --- | ---: | --- | --- | --- |\n' + rows.join('\n') + '\n');
   }
   console.log(JSON.stringify(report, null, 2));
-  if (resources.some((r) => r.state !== 'available')) process.exitCode = 1;
 }
 
 if (require.main === module) reportStatus().catch((error) => {
@@ -101,4 +104,4 @@ if (require.main === module) reportStatus().catch((error) => {
   process.exitCode = 1;
 });
 
-module.exports = {manifestStatus, heavyAlert};
+module.exports = {manifestStatus, verificationAlerts};
