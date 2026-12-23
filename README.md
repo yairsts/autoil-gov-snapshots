@@ -74,7 +74,8 @@ The detailed refresh log identifies which sources were published, unchanged,
 or failed. An available copy does not mean the latest refresh succeeded.
 
 [`status.json`](https://github.com/yairsts/autoil-gov-snapshots/blob/snapshot-status/status.json)
-on the `snapshot-status` branch is a public metadata-only report captured once per UTC day. Check
+on the `snapshot-status` branch is a public metadata-only report captured daily and on changes
+to the refresh scope, outcome or HEAVY alert. Check
 its `checkedAt` and linked run; later runs are visible in Actions summaries.
 Daily real report commits also keep the repository active, avoiding GitHub's
 60-day inactivity rule for public scheduled workflows. Failed status publication
@@ -84,6 +85,23 @@ Only one repository may write snapshots. Cross-repository concurrency groups
 do not prevent overlapping writers. Keep both legacy backend updater workflows
 disabled after the cutover. To roll back, disable this writer, wait for any active
 run to finish, then re-enable the old government refresh workflow.
+
+## Heavy vehicle recovery
+
+Both manual refresh workflows offer `heavy_only`. Scheduled runs still check all datasets.
+Run the Dev and Stage workflow first, check the HEAVY count and verification date,
+and verify sample searches before running the Production workflow.
+
+The HEAVY registry labels fuel code `H` as `לא ידוע קוד H`. Only this exact pair
+is stored with a null numeric code and the original label. The updater reports the
+count and rejects other invalid numeric fields. A failed HEAVY refresh emits an
+Actions error. Production status also fails if HEAVY verification is missing or
+more than 72 hours old, even if a previous copy is still readable.
+
+Before switching HEAVY versions the writer saves the prior manifest as
+`previous.json` next to `current.json` in the same private bucket. To roll back,
+pause that writer and verify the previous version still has every shard before
+restoring the saved manifest. Check sample searches before resuming the writer.
 
 ## Dev and Stage snapshots
 

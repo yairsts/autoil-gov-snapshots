@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '43 4 * * 0'
   workflow_dispatch:
+    inputs:
+      heavy_only:
+        description: Refresh only the HEAVY dataset
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -39,7 +44,7 @@ jobs:
           PRIVATE_SNAPSHOT_R2_BUCKET: autoil-nonprod-vehicle-snapshots
           PRIVATE_SNAPSHOT_R2_WRITE_ACCESS_KEY_ID: ${{ secrets.NONPROD_R2_WRITE_ACCESS_KEY_ID }}
           PRIVATE_SNAPSHOT_R2_WRITE_SECRET_ACCESS_KEY: ${{ secrets.NONPROD_R2_WRITE_SECRET_ACCESS_KEY }}
-        run: npm run gov:resources:sync
+        run: npm run gov:resources:sync ${{ inputs.heavy_only && '-- --resource=HEAVY' || '' }}
       - name: Report current snapshots
         if: always() && steps.tests.outcome == 'success'
         env:
@@ -48,5 +53,6 @@ jobs:
           PRIVATE_SNAPSHOT_R2_WRITE_ACCESS_KEY_ID: ${{ secrets.NONPROD_R2_WRITE_ACCESS_KEY_ID }}
           PRIVATE_SNAPSHOT_R2_WRITE_SECRET_ACCESS_KEY: ${{ secrets.NONPROD_R2_WRITE_SECRET_ACCESS_KEY }}
           REFRESH_OUTCOME: ${{ steps.sync.outcome }}
+          REFRESH_SCOPE: ${{ inputs.heavy_only && 'HEAVY' || 'all' }}
           SNAPSHOT_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/snapshot-status.js
