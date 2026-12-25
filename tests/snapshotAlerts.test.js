@@ -7,11 +7,16 @@ const run = {id: 123, path: '.github/workflows/refresh.yml', head_repository: {f
   head_branch: 'main', event: 'schedule', conclusion: 'failure', run_attempt: 2};
 
 function message(event, ...responses) {
+  return messageAt(Date.now(), event, ...responses);
+}
+
+function messageAt(now, event, ...responses) {
   let output = '';
   const fs = {readFileSync: () => JSON.stringify(event), appendFileSync: (_, value) => { output += value; }};
   const execFileSync = () => JSON.stringify(responses.shift());
   const process = {env: {GITHUB_REPOSITORY: repo}, exit: () => { throw Error('silent'); }};
-  runInNewContext(report, {process, require: name => name === 'node:fs' ? fs : {execFileSync}});
+  const clock = class extends Date { static now() { return new Date(now).getTime(); } };
+  runInNewContext(report, {Date: clock, process, require: name => name === 'node:fs' ? fs : {execFileSync}});
   return output;
 }
 
@@ -47,13 +52,52 @@ test('rejects forks, unrelated workflows and successful runs, labels manual repl
   expect(result).toContain('Dev + Stage');
 });
 
-test('reports missing and skipped schedules and stays silent after a run', () => {
-  const event = {schedule: '43 8 * * 0'};
-  const created_at = '2099-01-01T00:00:00Z';
-  expect(message(event, {workflow_runs: []})).toContain('Dev + Stage');
-  expect(message({schedule: '17 4,10,16,22 * * *'},
-    {workflow_runs: [{created_at, conclusion: 'skipped'}]})).toContain('Production');
-  expect(() => message(event, {workflow_runs: [{created_at}]})).toThrow('silent');
+const production = {schedule: '17 4,10,16,22 * * *'};
+const weekly = {schedule: '43 8 * * 0'};
+const runs = (created_at, conclusion = 'success') => ({workflow_runs: [{created_at, conclusion}]});
+
+test.each([
+  ['2026-12-24T11:30:00Z', '2026-12-24T06:08:00Z'],
+  ['2026-12-25T11:34:00Z', '2026-12-25T06:03:00Z'],
+  ['2026-12-25T10:17:00Z', '2026-12-25T05:57:00Z'],
+  ['2026-12-25T10:17:00Z', '2026-12-25T06:23:00Z'],
+])('accepts a scheduled refresh for %s created at %s', (now, createdAt) => {
+  expect(() => messageAt(now, production, runs(createdAt))).toThrow('silent');
+});
+
+test('a missing, skipped, or too-early run still triggers the scheduled warning', () => {
+  const now = '2026-12-25T11:34:00Z';
+  for (const response of [
+    {workflow_runs: []},
+    runs('2026-12-25T06:03:00Z', 'skipped'),
+    runs('2026-12-25T05:56:59Z'),
+    runs('2026-12-25T00:17:00Z'),
+  ]) {
+    expect(messageAt(now, production, response)).toContain('scheduled refresh missing or skipped for 2026-12-25T06:17:00.000Z');
+  }
+});
+
+test('selects the correct slot if the watchdog starts early or late', () => {
+  expect(() => messageAt('2026-12-25T09:58:00Z', production,
+    runs('2026-12-25T06:03:00Z'))).toThrow('silent');
+  expect(messageAt('2026-12-25T09:58:00Z', production,
+    runs('2026-12-25T00:17:00Z'))).toContain('2026-12-25T06:17:00.000Z');
+  expect(messageAt('2026-12-25T15:56:00Z', production,
+    {workflow_runs: []})).toContain('2026-12-25T06:17:00.000Z');
+});
+
+test('allows a refresh created in the prior UTC day for the midnight slot', () => {
+  const now = '2026-12-25T04:00:00Z';
+  expect(() => messageAt(now, production, runs('2026-12-24T23:58:00Z'))).toThrow('silent');
+  expect(messageAt(now, production, runs('2026-12-24T18:17:00Z'))).toContain('2026-12-25T00:17:00.000Z');
+});
+
+test('weekly Dev + Stage watchdog retains its separate schedule and skipped warning', () => {
+  const now = '2026-12-27T08:43:00Z';
+  expect(() => messageAt(now, weekly, runs('2026-12-27T04:25:00Z'))).toThrow('silent');
+  expect(messageAt(now, weekly, {workflow_runs: []})).toContain('Dev + Stage* - scheduled refresh missing or skipped for 2026-12-27T04:43:00.000Z');
+  expect(messageAt(now, weekly, runs('2026-12-27T04:25:00Z', 'skipped'))).toContain('Dev + Stage');
+  expect(messageAt(now, weekly, runs('2026-12-27T04:22:59Z'))).toContain('Dev + Stage');
 });
 
 test('posts only to Slack and retries a transient failure', async () => {
@@ -66,3 +110,4 @@ test('posts only to Slack and retries a transient failure', async () => {
   env.WEBHOOK = 'https://example.org';
   expect(() => runInNewContext(deliver, {process: {env}, fetch, AbortSignal})).toThrow('Check Slack secret');
 });
+
