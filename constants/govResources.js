@@ -1,3 +1,5 @@
+const {SHARD_COUNT: PRIVATE_SHARD_COUNT} = require('../utils/privateSnapshotLayout');
+
 const DAY_MS = 24 * 60 * 60_000;
 
 function defineResource(id, keyFields, numericFields, options = {}) {
@@ -26,7 +28,7 @@ const WEEKLY = {refresh: 'weekly', maxAgeMs: 14 * DAY_MS};
 const RESOURCES = {
   PRIVATE: defineResource('053cea08-09bc-40ec-8f7a-156f0677aff3',
     ['mispar_rechev'], PRIVATE_NUMBERS, {
-      legacyPrivate: true, encoding: 'windows-1255', shardCount: 128,
+      legacyPrivate: true, encoding: 'windows-1255', shardCount: PRIVATE_SHARD_COUNT,
       minRows: 3_000_000, minSourceBytes: 100_000_000,
     }),
   INACTIVE_PRIVATE: defineResource('f6efe89a-fb3d-43a4-bb61-9bf12a9b9099',

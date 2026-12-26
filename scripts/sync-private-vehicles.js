@@ -16,6 +16,7 @@ const {
 const {parse} = require('csv-parse');
 const {
   MANIFEST_KEY,
+  MAX_SHARD_COUNT,
   SHARD_COUNT,
   shardKey,
   shardNumber,
@@ -229,10 +230,16 @@ async function deleteOldSnapshot(client, bucket, version) {
   if (!version) return;
   await client.send(new DeleteObjectsCommand({
     Bucket: bucket,
-    Delete: {Objects: Array.from({length: SHARD_COUNT}, (_, number) => ({
+    // The old version may have had another file count. Missing keys are ignored.
+    Delete: {Objects: Array.from({length: MAX_SHARD_COUNT}, (_, number) => ({
       Key: shardKey(version, number),
     }))},
   }));
+}
+
+function isUnchanged(previous, metadata) {
+  return previous?.sourceHash === metadata.hash && previous.sourceBytes === metadata.size &&
+    previous.sourceLastModified === metadata.last_modified && previous.shardCount === SHARD_COUNT;
 }
 
 async function sync({dryRun = false, beforePublish = () => {}, recordVerification = false} = {}) {
@@ -241,8 +248,7 @@ async function sync({dryRun = false, beforePublish = () => {}, recordVerificatio
   const previous = dryRun
     ? null
     : await currentManifest(storage.client, storage.bucket);
-  if (previous?.sourceHash === metadata.hash && previous.sourceBytes === metadata.size &&
-      previous.sourceLastModified === metadata.last_modified) {
+  if (isUnchanged(previous, metadata)) {
     if (recordVerification) {
       await storage.client.send(new PutObjectCommand({Bucket: storage.bucket, Key: MANIFEST_KEY,
         Body: JSON.stringify({...previous, sourceCheckedAt: new Date().toISOString()}),
@@ -304,7 +310,9 @@ if (require.main === module) {
 module.exports = {
   sync,
   buildSnapshot,
+  deleteOldSnapshot,
   downloadUrl,
+  isUnchanged,
   privateVehicleRow,
   publishSnapshot,
 };
