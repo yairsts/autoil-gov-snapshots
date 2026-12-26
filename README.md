@@ -46,11 +46,12 @@ refresh runs only through a schedule or a manual run from the trusted branch.
 
 ## Private vehicle file count
 
-Production splits the private vehicle dataset into 128 files by the last three
-plate digits. Those digits are very uneven, so a lookup opens about 56,000 rows
-on average. Any other `PRIVATE_SHARD_COUNT` (1 to 1000) uses the whole plate; the
-Dev and Stage workflow uses the prime 997, about 4,200 rows per lookup. Release a
-reader that supports the new layout before changing the count anywhere.
+Both refresh workflows set `PRIVATE_SHARD_COUNT` to the prime 997 and spread the
+private vehicle dataset by the whole plate, about 4,200 rows per lookup. Without
+the variable the updater builds the original 128 files by the last three plate
+digits, about 56,000 rows per lookup because those digits are very uneven.
+To go back, remove the variable and run the refresh. Do this before returning to
+a backend version that reads only 128 files.
 
 ## Security controls
 
