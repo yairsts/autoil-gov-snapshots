@@ -42,6 +42,7 @@ jobs:
         env:
           PRIVATE_SNAPSHOT_R2_ACCOUNT_ID: ${{ secrets.PRIVATE_SNAPSHOT_R2_ACCOUNT_ID }}
           PRIVATE_SNAPSHOT_R2_BUCKET: autoil-nonprod-vehicle-snapshots
+          PRIVATE_SHARD_COUNT: '997'
           PRIVATE_SNAPSHOT_R2_WRITE_ACCESS_KEY_ID: ${{ secrets.NONPROD_R2_WRITE_ACCESS_KEY_ID }}
           PRIVATE_SNAPSHOT_R2_WRITE_SECRET_ACCESS_KEY: ${{ secrets.NONPROD_R2_WRITE_SECRET_ACCESS_KEY }}
         run: npm run gov:resources:sync ${{ inputs.heavy_only && '-- --resource=HEAVY' || '' }}
@@ -50,6 +51,7 @@ jobs:
         env:
           PRIVATE_SNAPSHOT_R2_ACCOUNT_ID: ${{ secrets.PRIVATE_SNAPSHOT_R2_ACCOUNT_ID }}
           PRIVATE_SNAPSHOT_R2_BUCKET: autoil-nonprod-vehicle-snapshots
+          PRIVATE_SHARD_COUNT: '997'
           PRIVATE_SNAPSHOT_R2_WRITE_ACCESS_KEY_ID: ${{ secrets.NONPROD_R2_WRITE_ACCESS_KEY_ID }}
           PRIVATE_SNAPSHOT_R2_WRITE_SECRET_ACCESS_KEY: ${{ secrets.NONPROD_R2_WRITE_SECRET_ACCESS_KEY }}
           REFRESH_OUTCOME: ${{ steps.sync.outcome }}

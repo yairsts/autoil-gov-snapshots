@@ -44,6 +44,14 @@ credentials, `.env` files, Firebase files, user records, or backend Git history.
 Untrusted pull requests run tests only and receive no R2 secrets. Production
 refresh runs only through a schedule or a manual run from the trusted branch.
 
+## Private vehicle file count
+
+Production splits the private vehicle dataset into 128 files by the last three
+plate digits. Those digits are very uneven, so a lookup opens about 56,000 rows
+on average. Any other `PRIVATE_SHARD_COUNT` (1 to 1000) uses the whole plate; the
+Dev and Stage workflow uses the prime 997, about 4,200 rows per lookup. Release a
+reader that supports the new layout before changing the count anywhere.
+
 ## Security controls
 
 - Refresh jobs run only from `main` and explicitly check out `main`.

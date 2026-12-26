@@ -72,3 +72,53 @@ test('rewrites only the official download host', () => {
   expect(downloadUrl({url: official})).toContain('https://data.gov.il/');
   expect(() => downloadUrl({url: 'https://example.com/file.csv'})).toThrow();
 });
+
+describe('file count', () => {
+  const load = (count) => {
+    jest.resetModules();
+    if (count === undefined) delete process.env.PRIVATE_SHARD_COUNT;
+    else process.env.PRIVATE_SHARD_COUNT = count;
+    return {layout: require('../utils/privateSnapshotLayout'),
+      resources: require('../constants/govResources').RESOURCES,
+      updater: require('../scripts/sync-private-vehicles')};
+  };
+  afterEach(() => load(undefined));
+
+  test('stays 128 unless the run asks for another count', () => {
+    const {layout, resources} = load(undefined);
+    expect(layout.SHARD_COUNT).toBe(128);
+    expect(resources.PRIVATE.shardCount).toBe(128);
+    expect(layout.shardNumber('01821999')).toBe(103);
+  });
+
+  test('997 files spread the whole plate, like the backend reader', () => {
+    const {layout, resources} = load('997');
+    expect(resources.PRIVATE.shardCount).toBe(997);
+    expect(layout.shardNumber('01821999')).toBe(480);
+    expect(layout.shardNumber('1821052')).toBe(530);
+    expect(layout.shardKey('v', 7)).toBe('private-vehicles/versions/v/007.jsonl.gz');
+  });
+
+  test.each(['0', '1001', '12.5', 'many'])('rejects %s', (count) => {
+    expect(() => load(count)).toThrow('PRIVATE_SHARD_COUNT');
+  });
+
+  test('an unchanged source is rebuilt when only the file count changed', async () => {
+    const metadata = {hash: 'a'.repeat(32), size: 5, last_modified: '2026-09-25T00:00:00Z'};
+    const previous = {sourceHash: metadata.hash, sourceBytes: 5,
+      sourceLastModified: metadata.last_modified, shardCount: 128};
+    expect(load(undefined).updater.isUnchanged(previous, metadata)).toBe(true);
+    const {updater} = load('997');
+    expect(updater.isUnchanged(previous, metadata)).toBe(false);
+    expect(updater.isUnchanged({...previous, shardCount: 997}, metadata)).toBe(true);
+    expect(updater.isUnchanged(null, metadata)).toBe(false);
+  });
+
+  test('cleanup covers an old version with more files', async () => {
+    const client = {send: jest.fn(async () => ({}))};
+    await load(undefined).updater.deleteOldSnapshot(client, 'bucket', 'old');
+    const keys = client.send.mock.calls[0][0].input.Delete.Objects.map(({Key}) => Key);
+    expect(keys).toHaveLength(1000);
+    expect(keys.at(-1)).toBe('private-vehicles/versions/old/999.jsonl.gz');
+  });
+});
