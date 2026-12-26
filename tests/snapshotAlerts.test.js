@@ -61,6 +61,8 @@ test.each([
   ['2026-12-25T11:34:00Z', '2026-12-25T06:03:00Z'],
   ['2026-12-25T10:17:00Z', '2026-12-25T05:57:00Z'],
   ['2026-12-25T10:17:00Z', '2026-12-25T06:23:00Z'],
+  ['2026-12-26T10:59:33Z', '2026-12-26T05:55:30Z'],
+  ['2026-12-26T10:59:33Z', '2026-12-26T05:47:00Z'],
 ])('accepts a scheduled refresh for %s created at %s', (now, createdAt) => {
   expect(() => messageAt(now, production, runs(createdAt))).toThrow('silent');
 });
@@ -70,7 +72,8 @@ test('a missing, skipped, or too-early run still triggers the scheduled warning'
   for (const response of [
     {workflow_runs: []},
     runs('2026-12-25T06:03:00Z', 'skipped'),
-    runs('2026-12-25T05:56:59Z'),
+    runs('2026-12-25T05:46:59Z'),
+    runs('2026-12-25T05:55:30Z', 'skipped'),
     runs('2026-12-25T00:17:00Z'),
   ]) {
     expect(messageAt(now, production, response)).toContain('scheduled refresh missing or skipped for 2026-12-25T06:17:00.000Z');
@@ -86,9 +89,19 @@ test('selects the correct slot if the watchdog starts early or late', () => {
     {workflow_runs: []})).toContain('2026-12-25T06:17:00.000Z');
 });
 
+test('the wider refresh window does not advance the watchdog slot boundary', () => {
+  const priorSlot = runs('2026-12-26T00:17:00Z');
+  expect(() => messageAt('2026-12-26T09:56:59Z', production, priorSlot)).toThrow('silent');
+  expect(messageAt('2026-12-26T09:57:00Z', production, priorSlot))
+    .toContain('scheduled refresh missing or skipped for 2026-12-26T06:17:00.000Z');
+  expect(() => messageAt('2026-12-26T09:57:00Z', production,
+    runs('2026-12-26T05:55:30Z'))).toThrow('silent');
+});
+
 test('allows a refresh created in the prior UTC day for the midnight slot', () => {
   const now = '2026-12-25T04:00:00Z';
-  expect(() => messageAt(now, production, runs('2026-12-24T23:58:00Z'))).toThrow('silent');
+  expect(() => messageAt(now, production, runs('2026-12-24T23:47:00Z'))).toThrow('silent');
+  expect(messageAt(now, production, runs('2026-12-24T23:46:59Z'))).toContain('2026-12-25T00:17:00.000Z');
   expect(messageAt(now, production, runs('2026-12-24T18:17:00Z'))).toContain('2026-12-25T00:17:00.000Z');
 });
 
@@ -110,4 +123,3 @@ test('posts only to Slack and retries a transient failure', async () => {
   env.WEBHOOK = 'https://example.org';
   expect(() => runInNewContext(deliver, {process: {env}, fetch, AbortSignal})).toThrow('Check Slack secret');
 });
-
