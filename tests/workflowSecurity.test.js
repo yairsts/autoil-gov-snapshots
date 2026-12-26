@@ -54,7 +54,7 @@ test('weekly Dev/Stage refresh uses the shared updater with isolated write crede
   expect(refresh.match(/PRIVATE_SNAPSHOT_R2_BUCKET: autoil-nonprod-vehicle-snapshots/g))
     .toHaveLength(2);
   expect(refresh.match(/PRIVATE_SHARD_COUNT: '997'/g)).toHaveLength(2);
-  expect(workflow('refresh.yml')).not.toContain('PRIVATE_SHARD_COUNT');
+  expect(workflow('refresh.yml').match(/PRIVATE_SHARD_COUNT: '997'/g)).toHaveLength(2);
   expect(refresh.match(/secrets.NONPROD_R2_WRITE_ACCESS_KEY_ID/g)).toHaveLength(2);
   expect(refresh.match(/secrets.NONPROD_R2_WRITE_SECRET_ACCESS_KEY/g)).toHaveLength(2);
   const actions = [...refresh.matchAll(/uses: (\S+)/g)].map((match) => match[1]);
